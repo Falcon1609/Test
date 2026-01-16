@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Natural Gas Futures & Options</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        header {
+            text-align: center;
+            color: white;
+            margin-bottom: 40px;
+        }
+        
+        header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+        
+        .timestamp {
+            font-size: 0.9em;
+            opacity: 0.9;
+        }
+        
+        .markets-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+        
+        .market-section {
+            background: white;
+            border-radius: 10px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+        
+        .market-header {
+            border-bottom: 3px solid #667eea;
+            padding-bottom: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .market-header h2 {
+            color: #667eea;
+            font-size: 1.8em;
+            margin-bottom: 5px;
+        }
+        
+        .currency {
+            color: #888;
+            font-size: 0.95em;
+        }
+        
+        .data-section {
+            margin-bottom: 25px;
+        }
+        
+        .section-title {
+            font-size: 1.3em;
+            color: #333;
+            margin-bottom: 15px;
+            font-weight: 600;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 10px;
+        }
+        
+        th {
+            background-color: #f5f5f5;
+            color: #333;
+            padding: 12px;
+            text-align: left;
+            font-weight: 600;
+            border-bottom: 2px solid #ddd;
+        }
+        
+        td {
+            padding: 12px;
+            border-bottom: 1px solid #eee;
+        }
+        
+        tr:hover {
+            background-color: #f9f9f9;
+        }
+        
+        .price {
+            font-weight: 600;
+            color: #333;
+        }
+        
+        .positive {
+            color: #27ae60;
+            font-weight: 600;
+        }
+        
+        .negative {
+            color: #e74c3c;
+            font-weight: 600;
+        }
+        
+        .volume {
+            color: #888;
+        }
+        
+        @media (max-width: 1024px) {
+            .markets-container {
+                grid-template-columns: 1fr;
+            }
+            
+            header h1 {
+                font-size: 2em;
+            }
+        }
+        
+        .status-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: 600;
+            margin-top: 5px;
+        }
+        
+        .status-live {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        
+        .status-cached {
+            background-color: #fff3cd;
+            color: #856404;
+        }
+        
+        .refresh-info {
+            text-align: center;
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #f0f0f0;
+            border-radius: 8px;
+            color: #666;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>⚡ Natural Gas Futures & Options</h1>
+            <p class="timestamp">Last Updated: <span id="timestamp">{{ timestamp }}</span></p>
+        </header>
+        
+        <div class="markets-container">
+            <!-- US Market Section -->
+            <div class="market-section">
+                <div class="market-header">
+                    <h2>{{ us_market.market }}</h2>
+                    <p class="currency">{{ us_market.currency }}</p>
+                    {% if us_market.status %}
+                    <span class="status-badge {% if 'Live' in us_market.status %}status-live{% else %}status-cached{% endif %}">
+                        {{ us_market.status }}
+                    </span>
+                    {% endif %}
+                </div>
+                
+                <div class="data-section">
+                    <h3 class="section-title">📈 Futures Contracts</h3>
+                    <table id="us-futures-table">
+                        <thead>
+                            <tr>
+                                <th>Contract</th>
+                                <th>Price</th>
+                                <th>Change</th>
+                                <th>Volume</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for future in us_market.futures %}
+                            <tr>
+                                <td>{{ future.contract }}</td>
+                                <td class="price">${{ future.price }}</td>
+                                <td class="{% if future.change.startswith('+') %}positive{% else %}negative{% endif %}">
+                                    {{ future.change }}
+                                </td>
+                                <td class="volume">{{ future.volume }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div class="data-section">
+                    <h3 class="section-title">📊 Options (Calls & Puts)</h3>
+                    <table id="us-options-table">
+                        <thead>
+                            <tr>
+                                <th>Strike</th>
+                                <th>Call</th>
+                                <th>Put</th>
+                                <th>Expiry</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for option in us_market.options %}
+                            <tr>
+                                <td>${{ option.strike }}</td>
+                                <td class="price">${{ option.call_price }}</td>
+                                <td class="price">${{ option.put_price }}</td>
+                                <td>{{ option.expiry }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <!-- India Market Section -->
+            <div class="market-section">
+                <div class="market-header">
+                    <h2>{{ india_market.market }}</h2>
+                    <p class="currency">{{ india_market.currency }}</p>
+                    {% if india_market.status %}
+                    <span class="status-badge {% if 'Live' in india_market.status %}status-live{% else %}status-cached{% endif %}">
+                        {{ india_market.status }}
+                    </span>
+                    {% endif %}
+                </div>
+                
+                <div class="data-section">
+                    <h3 class="section-title">📈 Futures Contracts</h3>
+                    <table id="india-futures-table">
+                        <thead>
+                            <tr>
+                                <th>Contract</th>
+                                <th>Price</th>
+                                <th>Change</th>
+                                <th>Volume</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for future in india_market.futures %}
+                            <tr>
+                                <td>{{ future.contract }}</td>
+                                <td class="price">₹{{ future.price }}</td>
+                                <td class="{% if future.change.startswith('+') %}positive{% else %}negative{% endif %}">
+                                    {{ future.change }}
+                                </td>
+                                <td class="volume">{{ future.volume }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div class="data-section">
+                    <h3 class="section-title">📊 Options (Calls & Puts)</h3>
+                    <table id="india-options-table">
+                        <thead>
+                            <tr>
+                                <th>Strike</th>
+                                <th>Call</th>
+                                <th>Put</th>
+                                <th>Expiry</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for option in india_market.options %}
+                            <tr>
+                                <td>₹{{ option.strike }}</td>
+                                <td class="price">₹{{ option.call_price }}</td>
+                                <td class="price">₹{{ option.put_price }}</td>
+                                <td>{{ option.expiry }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <div class="refresh-info">
+            <span id="refresh-status">🔄 Auto-refreshing data every 5 seconds...</span>
+        </div>
+    </div>
+    
+    <script>
+        // Auto-refresh market data every 5 seconds
+        async function refreshMarketData() {
+            try {
+                const response = await fetch('/api/market-data');
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                const data = await response.json();
+                
+                if (data.success) {
+                    updateMarketDisplay(data);
+                }
+            } catch (error) {
+                console.error('Error refreshing data:', error);
+            }
+        }
+        
+        function updateMarketDisplay(data) {
+            // Update timestamp
+            document.getElementById('timestamp').textContent = data.timestamp;
+            
+            // Update US Market
+            updateTableData('us-futures-table', data.us_market.futures, true);
+            updateTableData('us-options-table', data.us_market.options, false);
+            
+            // Update India Market
+            updateTableData('india-futures-table', data.india_market.futures, false);
+            updateTableData('india-options-table', data.india_market.options, false);
+        }
+        
+        function updateTableData(tableId, rows, isUS) {
+            const tbody = document.querySelector(`#${tableId} tbody`);
+            if (!tbody) return;
+            
+            // Clear existing rows
+            tbody.innerHTML = '';
+            
+            // Add updated rows
+            rows.forEach(row => {
+                const tr = document.createElement('tr');
+                
+                if (tableId.includes('futures')) {
+                    const isPositive = row.change.startsWith('+');
+                    const symbol = isUS ? '$' : '₹';
+                    tr.innerHTML = `
+                        <td>${row.contract}</td>
+                        <td class="price">${symbol}${row.price}</td>
+                        <td class="${isPositive ? 'positive' : 'negative'}">${row.change}</td>
+                        <td class="volume">${row.volume}</td>
+                    `;
+                } else {
+                    const symbol = isUS ? '$' : '₹';
+                    tr.innerHTML = `
+                        <td>${symbol}${row.strike}</td>
+                        <td class="price">${symbol}${row.call_price}</td>
+                        <td class="price">${symbol}${row.put_price}</td>
+                        <td>${row.expiry}</td>
+                    `;
+                }
+                
+                tbody.appendChild(tr);
+            });
+        }
+        
+        // Refresh data every 5 seconds
+        setInterval(refreshMarketData, 5000);
+        
+        // Optional: Refresh immediately on page load
+        // refreshMarketData();
+    </script>
+</body>
+</html>
